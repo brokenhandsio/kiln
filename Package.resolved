@@ -1,5 +1,5 @@
 {
-  "originHash" : "b674c3ac604231c7c71f8ca34ac7473fd4171eb1d316c919baa8c7c526b0239f",
+  "originHash" : "c54260afa676ee6103a37d6c1d1888ffca2cb39e92c8d3397ab032f7f8af991c",
   "pins" : [
     {
       "identity" : "leaf-kit",
@@ -69,8 +69,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/swiftlang/swift-subprocess.git",
       "state" : {
-        "revision" : "13d087685b95d64d6aac9b94500d347bbe84c39b",
-        "version" : "0.4.0"
+        "revision" : "dbe21bd7dfd4ffef8c32588918542a8abfa1b54c",
+        "version" : "1.0.2"
       }
     },
     {

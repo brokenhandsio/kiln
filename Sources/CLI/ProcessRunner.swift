@@ -28,8 +28,8 @@ enum ProcessRunner {
             .name("swift"),
             arguments: Arguments(arguments),
             workingDirectory: directory.map { FilePath($0.path) },
-            output: .standardOutput,
-            error: .standardError
+            output: .currentStandardOutput,
+            error: .currentStandardError
         )
         guard result.terminationStatus.isSuccess else {
             throw CLIError(
@@ -59,10 +59,12 @@ enum ProcessRunner {
             .name("sh"),
             arguments: ["-c", command],
             workingDirectory: directory.map { FilePath($0.path) },
+            input: .none,
+            output: .sequence,
             error: .combinedWithOutput
-        ) { _, standardOutput in
+        ) { execution in
             var captured = ""
-            for try await line in standardOutput.lines() {
+            for try await line in execution.standardOutput.strings() {
                 print(line)
                 captured += line
                 captured += "\n"
@@ -78,6 +80,6 @@ enum ProcessRunner {
         case .exited(let code): exitCode = code
         case .signaled(let signal): exitCode = 128 + signal
         }
-        return CommandResult(exitCode: exitCode, output: outcome.value)
+        return CommandResult(exitCode: exitCode, output: outcome.closureResult)
     }
 }
