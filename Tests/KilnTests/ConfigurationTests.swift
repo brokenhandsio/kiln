@@ -1,8 +1,13 @@
 import Testing
+import Foundation
 @testable import Kiln
 
 @Suite("Configuration validation")
 struct ConfigurationTests {
+    func read(_ url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
     @Test("A single default language validates")
     func validConfig() throws {
         let site = KilnSite(name: "Docs", url: "https://x.com", languages: [
@@ -66,5 +71,34 @@ struct ConfigurationTests {
         #expect(Language(.custom(code: "fa", name: "فارسی"), isRTL: true).isRTL)
         // …and an explicit value overrides the code's default either way.
         #expect(!Language(.arabic, isRTL: false).isRTL)
+    }
+
+    @Test("Translation works")
+    func translationWorks() async throws {
+        guard let fixtures = Bundle.module.url(forResource: "Fixtures", withExtension: nil) else {
+            Issue.record("Could not locate the Fixtures resource")
+            throw ContentError.contentDirectoryNotFound("Fixtures")
+        }
+        let contentDirectory = fixtures.appendingPathComponent("docs")
+        let output = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kiln-test-\(UUID().uuidString)")
+
+        let site = KilnSite(
+            name: "Docs",
+            url: "https://x.com",
+            languages: [
+                .french(isDefault: true)
+            ],
+        ) {
+            Page("Home", "index.md")
+        }
+
+        try await Kiln.build(site, contentDirectory: contentDirectory, outputDirectory: output, linkChecking: .warn)
+        defer { try? FileManager.default.removeItem(at: output) }
+
+        let frenchPage = try read(output.appendingPathComponent("index.html"))
+        
+        #expect(frenchPage.contains("Rechercher"))
+        #expect(frenchPage.contains("Changer les couleurs du thème"))
     }
 }
