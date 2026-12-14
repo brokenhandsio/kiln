@@ -57,7 +57,7 @@
     --code-text: #e6e8ec;
     --header-bg: rgba(15, 17, 21, 0.85);
     --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
-    --primary: var(--kiln-accent, #5b8dff);
+    --primary: var(--kiln-primary, #5b8dff);
     --accent: var(--kiln-accent, #5b8dff);
     --on-primary: #0f1115;
 }
