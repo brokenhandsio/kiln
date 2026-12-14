@@ -26,6 +26,8 @@ public enum ThemeFeature: String, Sendable, Hashable {
     case navigationTabs = "navigation.tabs"
     /// Add a "back to top" button.
     case backToTop = "navigation.top"
+    /// Enables switching between light and dark theme palettes.
+    case paletteSwitcher = "palette.switcher"
 }
 
 /// Theme configuration.
@@ -95,7 +97,7 @@ public struct Theme: Sendable {
         logo: String? = nil,
         favicon: String? = nil,
         fonts: Fonts? = nil,
-        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight]
+        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight, .paletteSwitcher]
     ) {
         self.source = source
         self.sharedLayers = sharedLayers
@@ -143,7 +145,7 @@ public struct Theme: Sendable {
         logo: String? = nil,
         favicon: String? = nil,
         fonts: Fonts? = nil,
-        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight]
+        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight, .paletteSwitcher]
     ) -> Theme {
         Theme(source: .default, sharedLayers: sharedLayers, palette: palette, logo: logo, favicon: favicon, fonts: fonts, features: features)
     }
@@ -175,7 +177,7 @@ public struct Theme: Sendable {
         logo: String? = nil,
         favicon: String? = nil,
         fonts: Fonts? = nil,
-        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight]
+        features: Set<ThemeFeature> = [.searchSuggest, .searchHighlight, .paletteSwitcher]
     ) -> Theme {
         Theme(source: .custom(directory: directory), sharedLayers: sharedLayers, palette: palette, logo: logo, favicon: favicon, fonts: fonts, features: features)
     }

@@ -462,7 +462,7 @@ A few more things to know:
 **Theme** options: `palette` (`Palette` with `primary`/`accent` `Color`s and a
 `.auto`/`.light`/`.dark` default mode), `logo`, `favicons`, `fonts`
 (`Fonts(text:code:)`), and `features` (`.searchSuggest`, `.searchHighlight`,
-`.navigationTabs`, `.backToTop`). `Color` has presets (`.black`, `.blue`,
+`.navigationTabs`, `.backToTop`, `.paletteSwitcher`). `Color` has presets (`.black`, `.blue`,
 `.indigo`, …) or accepts any CSS string via `Color("#2f6feb")`.
 
 ## Theming

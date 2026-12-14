@@ -5,7 +5,17 @@ import Foundation
 @Suite("End-to-end build")
 struct BuildTests {
     /// Build the bundled fixture docs into a fresh temporary directory.
-    func buildFixture(linkChecking: LinkChecking = .warn, basePath: String = "", indexFallbackPages: Bool = false, languages: [Language]? = nil) async throws -> URL {
+    func buildFixture(
+        linkChecking: LinkChecking = .warn,
+        basePath: String = "",
+        indexFallbackPages: Bool = false,
+        languages: [Language]? = nil,
+        features: Set<ThemeFeature> = [
+            .searchSuggest,
+            .searchHighlight,
+            .paletteSwitcher,
+        ]
+    ) async throws -> URL {
         guard let fixtures = Bundle.module.url(forResource: "Fixtures", withExtension: nil) else {
             Issue.record("Could not locate the Fixtures resource")
             throw ContentError.contentDirectoryNotFound("Fixtures")
@@ -21,19 +31,22 @@ struct BuildTests {
             description: "Fixture site description.",
             image: "assets/card.png",
             twitterSite: "@fixture",
-            theme: .default(favicons: [
-                .init(type: .ico, path: "assets/customFaviconName.ico"),
-                .init(type: .ico),
-                .init(type: .svg, path: "assets/customFaviconName.svg"),
-                .init(type: .svg),
-                .init(type: .png(.x16), path: "assets/customFaviconName16.png"),
-                .init(type: .png(.x16)),
-                .init(type: .png(.x32), path: "assets/customFaviconName32.png"),
-                .init(type: .png(.x32)),
-                .init(type: .png(.x180), path: "assets/customFaviconName180.png"),
-                .init(type: .png(.x180)),
-                .init(path: "assets/customFaviconName.unknown"),
-            ]),
+            theme: .default(
+                favicons: [
+                    .init(type: .ico, path: "assets/customFaviconName.ico"),
+                    .init(type: .ico),
+                    .init(type: .svg, path: "assets/customFaviconName.svg"),
+                    .init(type: .svg),
+                    .init(type: .png(.x16), path: "assets/customFaviconName16.png"),
+                    .init(type: .png(.x16)),
+                    .init(type: .png(.x32), path: "assets/customFaviconName32.png"),
+                    .init(type: .png(.x32)),
+                    .init(type: .png(.x180), path: "assets/customFaviconName180.png"),
+                    .init(type: .png(.x180)),
+                    .init(path: "assets/customFaviconName.unknown"),
+                ],
+                features: features
+            ),
             carbonAds: .init(serve: "TESTSERVE", placement: "fixture"),
             languages: languages ?? [
                 .init(.english, isDefault: true),
@@ -385,5 +398,23 @@ struct BuildTests {
         #expect(home.contains("<link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/assets/customFaviconName180.png\">"))
         // Unknown type
         #expect(home.contains("<link rel=\"icon\" href=\"/assets/customFaviconName.unknown\">"))
+    }
+
+    @Test("Page includes theme switcher")
+    func includesThemeSwitcher() async throws {
+        let output = try await buildFixture()
+        defer { try? FileManager.default.removeItem(at: output) }
+
+        let home = try read(output.appendingPathComponent("index.html"))
+        #expect(home.contains("kiln-palette-toggle"))
+    }
+
+    @Test("Page excludes theme switcher")
+    func excludesThemeSwitcher() async throws {
+        let output = try await buildFixture(features: [])
+        defer { try? FileManager.default.removeItem(at: output) }
+
+        let home = try read(output.appendingPathComponent("index.html"))
+        #expect(!home.contains("kiln-palette-toggle"))
     }
 }
