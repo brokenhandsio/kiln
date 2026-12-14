@@ -276,6 +276,7 @@ struct RenderContext {
             "searchHighlight": .bool(site.theme.features.contains(.searchHighlight)),
             "navigationTabs": .bool(site.theme.features.contains(.navigationTabs)),
             "backToTop": .bool(site.theme.features.contains(.backToTop)),
+            "paletteSwitcher": .bool(site.theme.features.contains(.paletteSwitcher)),
         ])
     }
 

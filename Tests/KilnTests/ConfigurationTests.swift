@@ -99,6 +99,5 @@ struct ConfigurationTests {
         let frenchPage = try read(output.appendingPathComponent("index.html"))
         
         #expect(frenchPage.contains("Rechercher"))
-        #expect(frenchPage.contains("Changer les couleurs du thème"))
     }
 }
