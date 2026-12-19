@@ -434,7 +434,7 @@ public struct DocCArchiveBuilder: Sendable {
     func orderedModules(_ modules: [Module], in checkout: URL, log: Log) -> [Module] {
         guard modules.count > 1 else { return modules }
         let names = Set(modules.map(\.name))
-        guard let json = try? runCapturing("swift", ["package", "describe", "--type", "json"], in: checkout),
+        guard let json = try? runCapturing("swift", ["package"] + scratchArguments(in: checkout) + ["describe", "--type", "json"], in: checkout),
               let data = json.data(using: .utf8),
               let described = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let targets = described["targets"] as? [[String: Any]]
@@ -456,7 +456,7 @@ public struct DocCArchiveBuilder: Sendable {
     /// Clone (or reuse) the repo and hard-check-out the latest of `ref`. Fetching
     /// the ref and detaching onto `FETCH_HEAD` means a reused checkout always picks
     /// up new commits on a branch (and works identically for a tag).
-    private func checkoutRepo(_ repo: String, ref: String, into checkout: URL, log: Log) throws {
+    func checkoutRepo(_ repo: String, ref: String, into checkout: URL, log: Log) throws {
         let fileManager = FileManager.default
         if !fileManager.fileExists(atPath: checkout.appendingPathComponent(".git").path) {
             try? fileManager.removeItem(at: checkout)
@@ -478,6 +478,28 @@ public struct DocCArchiveBuilder: Sendable {
         }
 
         removeStaleResolution(in: checkout, repo: repo, ref: ref, log: log)
+        recordCheckedOutRef(ref, in: checkout)
+    }
+
+    /// Record which ref the checkout is on, so every `swift package` call
+    /// can use that ref's own scratch directory (see `scratchArguments`).
+    private func recordCheckedOutRef(_ ref: String, in checkout: URL) {
+        try? ref.write(to: checkout.appendingPathComponent(".kiln-ref"), atomically: true, encoding: .utf8)
+    }
+
+    /// `--scratch-path` for the ref currently checked out in `checkout`.
+    ///
+    /// Checkouts are shared across a package's versions, and `.build` caches the
+    /// resolved dependency graph. Reusing it for another ref keeps the old
+    /// dependencies — e.g. Vapor 4 when building against Vapor 5 — and SwiftPM
+    /// then rejects traits the cached dependency doesn't declare. A scratch
+    /// directory per ref isolates that state while keeping each ref's compiled
+    /// dependencies cached, so alternating between versions never rebuilds them
+    /// and no extra clone is needed.
+    func scratchArguments(in checkout: URL) -> [String] {
+        guard let ref = try? String(contentsOf: checkout.appendingPathComponent(".kiln-ref"), encoding: .utf8) else { return [] }
+        let name = ref.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? String($0) : "_" }.joined()
+        return ["--scratch-path", checkout.appendingPathComponent(".build-kiln/\(name)").path]
     }
 
     /// Drop a `Package.resolved` left behind by a *different* ref's build.
@@ -508,7 +530,7 @@ public struct DocCArchiveBuilder: Sendable {
     /// whose archives can resolve links. A failure here is non-fatal: the package
     /// simply builds without dependency archives (links stay unresolved, as before).
     func hostedDependencies(in checkout: URL, log: Log) -> Set<String> {
-        guard let json = try? runCapturing("swift", ["package", "show-dependencies", "--format", "json"], in: checkout),
+        guard let json = try? runCapturing("swift", ["package"] + scratchArguments(in: checkout) + ["show-dependencies", "--format", "json"], in: checkout),
               let data = json.data(using: .utf8),
               let root = try? JSONSerialization.jsonObject(with: data) else {
             log("⚠️  cross-module links: couldn't read dependencies of \(checkout.lastPathComponent)")
@@ -680,6 +702,7 @@ public struct DocCArchiveBuilder: Sendable {
         // nav) is produced.
         var args = [
             "package",
+        ] + scratchArguments(in: checkout) + [
             "--allow-writing-to-directory", archive.deletingLastPathComponent().path,
             "generate-documentation",
             "--target", module.name,

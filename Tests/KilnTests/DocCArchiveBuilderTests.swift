@@ -301,6 +301,64 @@ struct DocCArchiveBuilderTests {
         #expect(builder.loadLinkState(base).dependencies == ["a/one": ["b/two"]])
     }
 
+    @Test("Switching refs in a reused checkout never reuses the previous ref's SwiftPM state")
+    func scratchPathIsolatedPerRef() throws {
+        let fm = FileManager.default
+        let base = fm.temporaryDirectory.appendingPathComponent("kiln-scratch-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: base) }
+
+        func git(_ args: [String], in directory: URL) throws {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+            process.arguments = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"] + args
+            process.currentDirectoryURL = directory
+            process.standardOutput = FileHandle.nullDevice
+            process.standardError = FileHandle.nullDevice
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+        }
+
+        // A local "remote" with a v4 and a v5 tag, standing in for vapor/valkey.
+        let remote = base.appendingPathComponent("host/vapor/valkey.git")
+        try fm.createDirectory(at: remote, withIntermediateDirectories: true)
+        try git(["init"], in: remote)
+        for tag in ["v4", "v5"] {
+            try Data(tag.utf8).write(to: remote.appendingPathComponent("Package.swift"))
+            try git(["add", "."], in: remote)
+            try git(["commit", "-m", tag], in: remote)
+            try git(["tag", tag], in: remote)
+        }
+
+        let site = DocCSite(packages: [
+            APIPackage("vapor/valkey", versions: [.single(ref: "v4", modules: [Module("Valkey")])]),
+        ])
+        let checkouts = base.appendingPathComponent("checkouts")
+        let builder = DocCArchiveBuilder(
+            docc: site, contentDirectory: base, checkoutDirectory: checkouts,
+            gitHost: base.appendingPathComponent("host").path
+        )
+        let checkout = checkouts.appendingPathComponent("vapor-valkey")
+
+        try builder.checkoutRepo("vapor/valkey", ref: "v4", into: checkout, log: { _ in })
+        let v4Scratch = builder.scratchArguments(in: checkout)
+        #expect(v4Scratch.first == "--scratch-path")
+        // Stands in for the dependency graph SwiftPM caches while building v4.
+        let v4State = URL(fileURLWithPath: v4Scratch[1])
+        try fm.createDirectory(at: v4State, withIntermediateDirectories: true)
+        try Data("vapor 4".utf8).write(to: v4State.appendingPathComponent("workspace-state.json"))
+
+        try builder.checkoutRepo("vapor/valkey", ref: "v5", into: checkout, log: { _ in })
+        let v5Scratch = builder.scratchArguments(in: checkout)
+        #expect(v5Scratch != v4Scratch)
+        #expect(!fm.fileExists(atPath: URL(fileURLWithPath: v5Scratch[1]).appendingPathComponent("workspace-state.json").path))
+        #expect(fm.fileExists(atPath: v4State.appendingPathComponent("workspace-state.json").path))
+
+        // Returning to v4 picks its cached state back up.
+        try builder.checkoutRepo("vapor/valkey", ref: "v4", into: checkout, log: { _ in })
+        #expect(builder.scratchArguments(in: checkout) == v4Scratch)
+    }
+
     @Test("A stale Package.resolved is dropped, a tracked one is kept")
     func staleResolutionCleanup() throws {
         let fm = FileManager.default
