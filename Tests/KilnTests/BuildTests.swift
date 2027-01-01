@@ -386,4 +386,54 @@ struct BuildTests {
         // Unknown type
         #expect(home.contains("<link rel=\"icon\" href=\"/assets/customFaviconName.unknown\">"))
     }
+
+    @Test("extraCSS files are folded into theme.css instead of copied as separate files")
+    func extraCssMergedIntoTheme() async throws {
+        let fileManager = FileManager.default
+        let content = fileManager.temporaryDirectory
+            .appendingPathComponent("kiln-extra-css-content-\(UUID().uuidString)")
+        let output = fileManager.temporaryDirectory
+            .appendingPathComponent("kiln-extra-css-output-\(UUID().uuidString)")
+        defer {
+            try? fileManager.removeItem(at: content)
+            try? fileManager.removeItem(at: output)
+        }
+
+        try fileManager.createDirectory(
+            at: content.appendingPathComponent("assets"),
+            withIntermediateDirectories: true
+        )
+        
+        try "body { --kiln-test: folded; }".write(
+            to: content.appendingPathComponent("assets/custom.css"),
+            atomically: true, encoding: .utf8
+        )
+        
+        try "# Home\n".write(
+            to: content.appendingPathComponent("index.md"),
+            atomically: true, encoding: .utf8
+        )
+
+        let site = KilnSite(
+            name: "Extra CSS",
+            url: "https://fixture.example.com",
+            extraCSS: ["assets/custom.css"]
+        ) {
+            Page("Home", "index.md")
+        }
+
+        try await Kiln.build(
+            site,
+            contentDirectory: content,
+            outputDirectory: output
+        )
+
+        // The extra CSS contents land in the merged theme stylesheet…
+        let themeCSS = try read(output.appendingPathComponent("_kiln/css/theme.css"))
+        #expect(themeCSS.contains("--kiln-test: folded"))
+        // …and never reach the output as their own file or as a link tag.
+        #expect(!fileManager.fileExists(atPath: output.appendingPathComponent("assets/custom.css").path))
+        let home = try read(output.appendingPathComponent("index.html"))
+        #expect(!home.contains("assets/custom.css"))
+    }
 }

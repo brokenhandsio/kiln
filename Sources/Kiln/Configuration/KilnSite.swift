@@ -70,7 +70,9 @@ public struct KilnSite: Sendable {
     /// Optional Carbon Ads configuration. When set, the default theme shows a
     /// Carbon ad in the table-of-contents sidebar on desktop.
     public var carbonAds: CarbonAds?
-    /// Extra CSS files (relative to the content directory) to include.
+    /// Extra stylesheets (relative to the content directory) to include. Their
+    /// contents are appended, in order, into the theme's merged `theme.css` at
+    /// build time, instead of being copied to the output as separate files.
     public var extraCSS: [String]
     /// Extra JavaScript files (relative to the content directory) to include.
     public var extraJavaScript: [String]
