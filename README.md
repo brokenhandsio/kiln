@@ -415,7 +415,7 @@ Supported out of the box:
 | `theme`           | `Theme`               | `.default(…)` or `.custom(directory:…)`. |
 | `social`          | `[SocialLink]`        | `icon` (`.github`, `.mastodon`, `.twitter`, `.discord`, `.linkedin`, `.youtube`, `.rss`, `.custom`) + `link`. |
 | `carbonAds`       | `CarbonAds?`          | [Carbon Ads](https://www.carbonads.net) `serve`/`placement`; shown in the TOC sidebar on desktop. |
-| `extraCSS`        | `[String]`            | Extra stylesheets (relative to the content dir). |
+| `extraCSS`        | `[String]`            | Extra stylesheets (relative to the content dir), appended to `theme.css` at build time. |
 | `extraJavaScript` | `[String]`            | Extra scripts. |
 | `languages`       | `[Language]`          | Each `Language(_ code: LanguageCode, …)` — a built-in case like `.english`/`.german` or `.custom(code:name:)` — with `isDefault`, `build`, `siteName`, `description`, `navTranslations`, `localisation`. |
 | `markdown`        | `MarkdownExtensions`  | Feature toggles + `TableOfContentsOptions`. |
@@ -665,9 +665,13 @@ Missing images or settings leave the usual header in place. Malformed JSON
 produces a build warning without preventing the documentation from rendering.
 
 The default theme loads `_kiln/css/docc-theme.css`. Themes that replace the base
-template (including VaporDesignTheme) can load the same layout with
-`extraCSS: ["_kiln/css/docc-theme.css"]`. The image follows the site's selected
-light/dark mode when its SVG supports `prefers-color-scheme`.
+template (including VaporDesignTheme) can link the same stylesheet from their
+own template. The image follows the site's selected light/dark mode when its
+SVG supports `prefers-color-scheme`.
+
+Stylesheets listed in `extraCSS` are not copied as separate files: their contents
+are appended, in order, to the theme's merged `_kiln/css/theme.css` at build
+time, so every page keeps loading a single stylesheet.
 
 Kiln decodes the light/dark `theme.color.documentation-intro-accent` values,
 including `var(--color-…)` aliases, into `DocCArchive.themeSettings`. It does not

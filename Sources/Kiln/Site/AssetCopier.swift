@@ -5,9 +5,12 @@ import Foundation
 /// Copies static assets into the output directory.
 ///
 /// Theme assets (CSS/JS) land under `_kiln/` so they never clash with the
-/// project's own files; the project's non-markdown content (images, custom
-/// stylesheets/scripts referenced via `extraCSS`/`extraJavaScript`) is copied
-/// to the site root preserving its structure, matching MkDocs' behaviour.
+/// project's own files. The project's other non-markdown content (images,
+/// scripts referenced via `extraJavaScript`, …) is copied to the site root
+/// preserving its structure, matching MkDocs' behaviour — except stylesheets
+/// referenced via `extraCSS`, whose contents are appended into the merged
+/// `_kiln/css/theme.css` (see ``mergeExtraCSS(_:from:into:)``) instead of
+/// being copied as separate files.
 struct AssetCopier {
     let outputDirectory: URL
 
@@ -27,12 +30,47 @@ struct AssetCopier {
         }
     }
 
+    /// Appends the extra CSS files into the output's merged stylesheet: each file
+    /// listed in `site.extraCSS` is appended, in order, after the theme's own
+    /// `theme.css` contents, so extra CSS never reaches the output as a separate
+    /// file. Call this *after* ``copyThemeAssets(from:)``. Entries that don't
+    /// resolve to a readable file are skipped with a warning.
+    func mergeExtraCSS(_ entries: [String], from contentDirectory: URL, into outputDirectory: URL) throws {
+        guard !entries.isEmpty else { return }
+        let themeCSS = outputDirectory
+            .appendingPathComponent(Self.themeAssetsPath)
+            .appendingPathComponent("css", isDirectory: true)
+            .appendingPathComponent("theme.css")
+
+        var merged = (try? String(contentsOf: themeCSS, encoding: .utf8)) ?? ""
+        for entry in entries {
+            let source = contentDirectory.appendingDirectoryPath(entry)
+            guard let contents = try? String(contentsOf: source, encoding: .utf8) else {
+                FileHandle.standardError.write(Data("[kiln] warning: extraCSS file not found or unreadable, skipping: \(entry)\n".utf8))
+                continue
+            }
+            if !merged.isEmpty, !merged.hasSuffix("\n") {
+                merged += "\n"
+            }
+            merged += "\n/* extraCSS: \(entry) */\n"
+            merged += contents
+        }
+        try FileManager.default.createDirectory(at: themeCSS.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try merged.write(to: themeCSS, atomically: true, encoding: .utf8)
+    }
+
     /// Copy every non-markdown, non-hidden file from the content directory to the
     /// output (under `subdirectory`, empty for the default version), preserving
     /// relative paths. Directories in `excluding` are skipped wholesale — used to
     /// keep Kiln-managed input (the DocC `archives/` directory) out of the output.
-    func copyContentAssets(from contentDirectory: URL, into subdirectory: String = "", excluding excludedDirectories: [URL] = []) throws {
+    /// Files whose content-directory-relative path appears in `excludingFiles`
+    /// (the `extraCSS` entries) are skipped too: their contents are added into
+    /// the merged `_kiln/css/theme.css` instead of being copied as separate files.
+    func copyContentAssets(from contentDirectory: URL, into subdirectory: String = "", excluding excludedDirectories: [URL] = [], excludingFiles excludedFiles: [String] = []) throws {
         let fileManager = FileManager.default
+        let excludedFilePaths = Set(excludedFiles.map {
+            contentDirectory.appendingDirectoryPath($0).resolvingSymlinksInPath().path
+        })
         var destinationRoot = outputDirectory
         for component in subdirectory.split(separator: "/") {
             destinationRoot.appendPathComponent(String(component), isDirectory: true)
@@ -52,6 +90,11 @@ struct AssetCopier {
             }
             let isRegularFile = (try? item.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
             guard isRegularFile, item.pathExtension.lowercased() != "md" else { continue }
+            // Extra CSS is folded into the merged theme stylesheet, so its sources
+            // never reach the output as separate files.
+            if !excludedFilePaths.isEmpty, excludedFilePaths.contains(item.resolvingSymlinksInPath().path) {
+                continue
+            }
 
             let relativePath = ContentLoader.relativePath(of: item, from: contentDirectory)
             let destination = destinationRoot.appendingPathComponent(relativePath)

@@ -223,7 +223,11 @@ public struct SiteGenerator {
             // it's excluded from the copy (otherwise the raw archive JSON would
             // leak into the output).
             try AssetCopier(outputDirectory: outputDirectory)
-                .copyContentAssets(from: build.contentURL, into: version.urlPrefix, excluding: doccArchivesDirectory.map { [$0] } ?? [])
+                .copyContentAssets(
+                    from: build.contentURL,
+                    into: version.urlPrefix,
+                    excluding: doccArchivesDirectory.map { [$0] } ?? [],
+                    excludingFiles: site.extraCSS)
 
             // AI/agent output (per version, per language).
             if site.llmsText {
@@ -278,6 +282,15 @@ public struct SiteGenerator {
 
         // Theme assets once (identical across versions; referenced root-absolutely).
         try AssetCopier(outputDirectory: outputDirectory).copyThemeAssets(from: theme.assets)
+
+        // Extra CSS is folded into the merged theme stylesheet rather than copied
+        // as separate files, so pages only ever link `_kiln/css/theme.css`.
+        try AssetCopier(outputDirectory: outputDirectory)
+            .mergeExtraCSS(
+                site.extraCSS,
+                from: contentDirectory,
+                into: outputDirectory
+            )
 
         // Root sitemap (default version only — existing sites are unaffected) + robots.
         try writer.write(sitemap(for: sitemapEntries), to: outputDirectory.appendingPathComponent("sitemap.xml"))
